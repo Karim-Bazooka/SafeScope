@@ -88,10 +88,14 @@ def render_console(result: ScanResult, color: bool | None = None, verbose: bool 
             sev = ""
             if f.is_problem and f.severity > Severity.INFO:
                 sev = " " + paint(f"[{f.severity.label}]", SEVERITY_COLOR[f.severity])
+            if f.accepted:
+                sev += " " + paint("[accepted]", dim=True)
             lines.append(f"  {paint(label, col, bold=True)} {f.title}{sev}")
             show_details = f.is_problem or f.status in (Status.ERROR, Status.SKIPPED) or verbose
             if show_details:
                 details = [(f.evidence, "· ", True)]
+                if f.accepted:
+                    details.append(("accepted: " + f.accepted, "· ", True))
                 if f.is_problem:
                     details.append((f.recommendation, "↳ ", False))
                 for text, marker, dim in details:
@@ -110,6 +114,16 @@ def render_console(result: ScanResult, color: bool | None = None, verbose: bool 
         for name, n in counts.items()
     )
     lines.append("Issues : " + summary)
+    accepted = sum(1 for f in result.problems if f.accepted)
+    if accepted:
+        note = f"{accepted} accepted (still counted in the score, ignored by --fail-on)"
+        lines.append(paint("         " + note, dim=True))
+    baseline = result.metadata.get("baseline")
+    if isinstance(baseline, dict):
+        if baseline.get("matched"):
+            lines.append(f"Baseline: {baseline.get('new_or_worse', 0)} new or worse since the baseline scan")
+        else:
+            lines.append(paint("Baseline: target not in the baseline file, every issue counts as new", "yellow"))
     lines.append(paint("The grade summarises passive checks; it is not proof that a site is secure.", dim=True))
     lines.append(paint("Only scan sites you own or are authorised to test.", dim=True))
     return "\n".join(lines) + "\n"

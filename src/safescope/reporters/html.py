@@ -45,7 +45,7 @@ text-transform:uppercase;letter-spacing:.04em}
 .st-info{background:var(--info)}.st-error{background:var(--error)}.st-skipped{background:#64748b}
 .sev{margin-left:auto;font-size:12px;font-weight:600;flex:none}
 .sev-critical{color:var(--critical)}.sev-high{color:var(--high)}.sev-medium{color:var(--medium)}
-.sev-low{color:var(--low)}
+.sev-low{color:var(--low)}.sev.accepted{margin-left:8px;opacity:.7;font-style:italic}
 .body{padding:0 16px 14px 16px;color:var(--ink)}
 .body p{margin:6px 0}
 .label{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.05em}
@@ -83,7 +83,11 @@ def _finding_html(f: Finding) -> str:
     ]
     if f.is_problem and f.severity > Severity.INFO:
         parts.append(f'<span class="sev sev-{f.severity.label}">{f.severity.label}</span>')
+    if f.accepted:
+        parts.append('<span class="sev accepted">accepted</span>')
     parts.append("</summary><div class=body>")
+    if f.accepted:
+        parts.append(f"<div class=label>Accepted</div><p>{escape(f.accepted)}</p>")
     if f.description:
         parts.append(f"<p>{escape(f.description)}</p>")
     if f.evidence:

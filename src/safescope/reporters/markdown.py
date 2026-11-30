@@ -35,6 +35,8 @@ def render_markdown(result: ScanResult) -> str:
     ordered = sorted(result.findings, key=lambda f: (not f.is_problem, -f.severity, f.check_id))
     for f in ordered:
         sev = f.severity.label if f.is_problem else ""
+        if f.accepted:
+            sev += f" (accepted: {_cell(f.accepted)})"
         rec = f.recommendation if f.is_problem else ""
         out.append(f"| {ICON[f.status]} | {f.check_id} | {_cell(f.title)} | {sev} | {_cell(rec)} |")
     out += ["", "_The grade summarises passive checks; it is not proof that a site is secure._"]

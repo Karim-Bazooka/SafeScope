@@ -57,20 +57,22 @@ def _run(result: ScanResult) -> dict[str, Any]:
     results = []
     for f in problems:
         text = f.title + (f" Fix: {f.recommendation}" if f.recommendation else "")
-        results.append(
-            {
-                "ruleId": f.id,
-                "ruleIndex": rule_index[f.id],
-                "level": LEVEL[f.severity],
-                "message": {"text": text},
-                "locations": [{"physicalLocation": {"artifactLocation": {"uri": result.final_url or result.target}}}],
-                "properties": {
-                    "severity": f.severity.label,
-                    "confidence": f.confidence.value,
-                    "evidence": f.evidence,
-                },
-            }
-        )
+        entry: dict[str, Any] = {
+            "ruleId": f.id,
+            "ruleIndex": rule_index[f.id],
+            "level": LEVEL[f.severity],
+            "message": {"text": text},
+            "locations": [{"physicalLocation": {"artifactLocation": {"uri": result.final_url or result.target}}}],
+            "properties": {
+                "severity": f.severity.label,
+                "confidence": f.confidence.value,
+                "evidence": f.evidence,
+            },
+        }
+        if f.accepted:
+            # SARIF's own way to say "known, decided not to fix": code scanning shows it as dismissed.
+            entry["suppressions"] = [{"kind": "external", "justification": f.accepted}]
+        results.append(entry)
     return {
         "tool": {
             "driver": {
