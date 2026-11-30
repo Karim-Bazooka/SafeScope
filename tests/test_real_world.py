@@ -11,8 +11,11 @@ specifically so tools like SafeScope can be tested against known-bad TLS setups.
 from __future__ import annotations
 
 import json
+import time
+from urllib.parse import urlparse
 
 import pytest
+from netprobe import network_errors, tls_reachable
 
 from safescope import scan
 from safescope.web import RateLimiter, handle_scan
@@ -22,6 +25,40 @@ pytestmark = pytest.mark.network
 
 def ids(result):
     return {f.id for f in result.findings}
+
+
+# Findings that mean "could not connect at all", not "connected and found a problem".
+COULD_NOT_CONNECT = {"tls.handshake", "transport.https.unavailable"}
+ATTEMPTS = 3
+
+
+def _flaky(result):
+    """Why this result cannot be trusted because of the network, or "" if it can."""
+    reasons = network_errors(result.findings)
+    if ids(result) & COULD_NOT_CONNECT:
+        reasons.append("could not complete the TLS handshake / HTTPS request")
+    return "; ".join(reasons)
+
+
+def scan_test_site(target):
+    """Scan a badssl.com host, skipping (not failing) when the site itself misbehaves.
+
+    Up to three attempts absorb slow answers and connection resets. Then:
+    site down (independent probe fails) or still resetting -> skip with the
+    reason. A clean result is returned, so wrong findings still fail the test,
+    and a crashed check is never treated as a network problem.
+    """
+    for attempt in range(ATTEMPTS):
+        if attempt:
+            time.sleep(5)
+        result = scan(target)
+        reason = _flaky(result)
+        if not reason:
+            return result
+    host = urlparse(target).hostname or target
+    if not tls_reachable(host):
+        pytest.skip(f"{host} is unreachable from this runner (test site down, not a SafeScope bug)")
+    pytest.skip(f"{host} kept failing at the network level after {ATTEMPTS} attempts: {reason}")
 
 
 @pytest.mark.parametrize(
@@ -34,7 +71,7 @@ def ids(result):
     ],
 )
 def test_bad_certificates_are_flagged(target):
-    result = scan(target)
+    result = scan_test_site(target)
     assert "tls.certificate.untrusted" in ids(result), result.to_dict()
     # an untrusted certificate must not abort the rest of the scan
     assert any(f.check_id == "headers" and f.status.value != "error" for f in result.findings)
@@ -50,7 +87,7 @@ def test_legacy_only_tls_server():
 
 
 def test_valid_certificate_and_hsts():
-    result = scan("https://hsts.badssl.com/")
+    result = scan_test_site("https://hsts.badssl.com/")
     found = ids(result)
     assert "tls.certificate.valid" in found
     assert "tls.protocol.modern" in found
