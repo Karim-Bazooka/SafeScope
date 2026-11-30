@@ -61,6 +61,7 @@ GOOD_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "Permissions-Policy": "camera=(), microphone=()",
+    "Cross-Origin-Opener-Policy": "same-origin",
     "Server": "nginx",
 }
 

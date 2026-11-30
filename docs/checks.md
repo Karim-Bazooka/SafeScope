@@ -63,6 +63,8 @@ finding can still be severe.
 | `headers.permissions.present` | pass | – | A Permissions-Policy is set. |
 | `headers.permissions.missing` | warn | low | No Permissions-Policy. |
 | `headers.x_xss_protection.enabled` | warn | low | The deprecated XSS auditor is switched on. |
+| `headers.coop.present` | pass | – | `Cross-Origin-Opener-Policy: same-origin` or `same-origin-allow-popups`. |
+| `headers.coop.missing` | warn | low | No window isolation from Cross-Origin-Opener-Policy (missing or `unsafe-none`). |
 | `headers.fetch` | error | – | The page could not be fetched. |
 
 ## cookies — Cookie security

@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `headers` check: `Cross-Origin-Opener-Policy` with `headers.coop.present` and
+  `headers.coop.missing` findings.
+
 ## [0.2.1] - 2026-11-20
 
 ### Changed
