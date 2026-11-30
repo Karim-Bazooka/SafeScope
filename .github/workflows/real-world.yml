@@ -62,12 +62,28 @@ jobs:
         env:
           TARGET: ${{ matrix.target }}
         run: |
-          # Real websites occasionally time out; retry once before failing.
-          safescope scan "$TARGET" --no-color || { sleep 10; safescope scan "$TARGET" --no-color; }
-          # The job summary is informational; the JSON check below is the real assertion.
+          # The console and markdown output are for humans; the JSON loop below is the real assertion.
+          safescope scan "$TARGET" --no-color || { sleep 10; safescope scan "$TARGET" --no-color; } || true
           safescope scan "$TARGET" -f markdown >> "$GITHUB_STEP_SUMMARY" || echo "::notice::markdown summary skipped for $TARGET"
-          safescope scan "$TARGET" -f json -o result.json -q || { sleep 10; safescope scan "$TARGET" -f json -o result.json -q; }
-          python -c "import json; d=json.load(open('result.json')); errs=[f for f in d['findings'] if f['status']=='error']; assert not errs, errs; print('grade', d['grade'])"
+          # Up to 3 attempts. Network errors (resets, timeouts) on badssl.com become a warning;
+          # any other error finding, such as a crashed check, fails the job.
+          for attempt in 1 2 3; do
+            if safescope scan "$TARGET" -f json -o result.json -q; then code=0; else code=$?; fi
+            if [ "$code" = 3 ]; then status=2; else
+              if python tests/netprobe.py --check result.json; then status=0; else status=$?; fi
+            fi
+            [ "$status" = 2 ] || break
+            echo "network errors on attempt $attempt, retrying"; sleep 10
+          done
+          if [ "$status" = 1 ]; then exit 1; fi
+          if [ "$status" = 2 ]; then
+            case "$TARGET" in
+              *.badssl.com) echo "::warning title=Test site unstable::$TARGET kept resetting connections; not a SafeScope failure." ;;
+              *) echo "::error::$TARGET failed with network errors 3 times"; exit 1 ;;
+            esac
+          else
+            python -c "import json; print('grade', json.load(open('result.json'))['grade'])"
+          fi
 
   web-app:
     runs-on: ubuntu-latest

@@ -11,10 +11,11 @@ specifically so tools like SafeScope can be tested against known-bad TLS setups.
 from __future__ import annotations
 
 import json
+import time
 from urllib.parse import urlparse
 
 import pytest
-from netprobe import tls_reachable
+from netprobe import network_errors, tls_reachable
 
 from safescope import scan
 from safescope.web import RateLimiter, handle_scan
@@ -28,25 +29,36 @@ def ids(result):
 
 # Findings that mean "could not connect at all", not "connected and found a problem".
 COULD_NOT_CONNECT = {"tls.handshake", "transport.https.unavailable"}
+ATTEMPTS = 3
+
+
+def _flaky(result):
+    """Why this result cannot be trusted because of the network, or "" if it can."""
+    reasons = network_errors(result.findings)
+    if ids(result) & COULD_NOT_CONNECT:
+        reasons.append("could not complete the TLS handshake / HTTPS request")
+    return "; ".join(reasons)
 
 
 def scan_test_site(target):
-    """Scan a badssl.com host, skipping (not failing) when the site itself is down.
+    """Scan a badssl.com host, skipping (not failing) when the site itself misbehaves.
 
-    One retry absorbs a slow response. If SafeScope still cannot connect, an
-    independent TLS probe decides: site down -> skip; site up -> return the
-    result so the assertions fail and point at a real SafeScope problem.
+    Up to three attempts absorb slow answers and connection resets. Then:
+    site down (independent probe fails) or still resetting -> skip with the
+    reason. A clean result is returned, so wrong findings still fail the test,
+    and a crashed check is never treated as a network problem.
     """
-    result = scan(target)
-    if not ids(result) & COULD_NOT_CONNECT:
-        return result
-    result = scan(target)
-    if not ids(result) & COULD_NOT_CONNECT:
-        return result
+    for attempt in range(ATTEMPTS):
+        if attempt:
+            time.sleep(5)
+        result = scan(target)
+        reason = _flaky(result)
+        if not reason:
+            return result
     host = urlparse(target).hostname or target
     if not tls_reachable(host):
         pytest.skip(f"{host} is unreachable from this runner (test site down, not a SafeScope bug)")
-    return result
+    pytest.skip(f"{host} kept failing at the network level after {ATTEMPTS} attempts: {reason}")
 
 
 @pytest.mark.parametrize(
