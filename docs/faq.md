@@ -1,5 +1,7 @@
 # FAQ and troubleshooting
 
+> بالعربي: [faq.ar.md](faq.ar.md)
+
 ### `could not reach …: certificate verification failed`
 You will not see this as a fatal error any more: when a certificate is not
 trusted, SafeScope reports `tls.certificate.untrusted` and still runs the other

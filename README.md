@@ -192,7 +192,7 @@ uploads the HTML and JSON reports as an artifact. For GitHub code scanning, see 
 | [Architecture](docs/architecture.md) | How the modules fit together, lifecycle of a scan |
 | [Security model](docs/security-model.md) | SSRF and DNS rebinding protection, service limits, what is not promised |
 | [Scoring](docs/scoring.md) | How the score and grade are computed |
-| [FAQ](docs/faq.md) | Common errors and how-tos |
+| [FAQ](docs/faq.md) · [بالعربي](docs/faq.ar.md) | Common errors and how-tos |
 | [Writing a check](docs/writing-checks.md) | Step-by-step guide for contributors |
 | [Deployment](docs/deploy.md) | Vercel and self-hosting |
 | [Acceptable use](docs/acceptable-use.md) | Rules for scanning |
