@@ -98,6 +98,7 @@ safescope scan example.com -f sarif -o safescope.sarif      # SARIF 2.1.0 (code 
 safescope scan a.com b.com --targets-file sites.txt         # several sites, 4 in parallel
 safescope scan example.com --only headers,cookies           # run a subset of checks
 safescope scan staging.example.com --fail-on medium         # exit 1 on medium+ findings
+safescope scan staging.example.com --baseline last.json --fail-on medium   # only new issues fail
 safescope scan example.com --max-time 20 --timeout 5        # time limits
 safescope scan example.com --public-only                    # refuse private/internal targets
 safescope report scan.json -f html -o report.html           # re-render a saved scan
@@ -173,7 +174,18 @@ jobs:
 ```
 
 The action writes a Markdown summary to the job page, exposes `grade` and `score` outputs and
-uploads the HTML and JSON reports as an artifact. For GitHub code scanning, see the
+uploads the HTML and JSON reports as an artifact.
+
+**Not ready to fix everything yet?** Record the decision in a `safescope.toml` at the repository
+root, with a reason and an optional expiry date, or gate only on new issues with `--baseline`.
+Accepted findings stay in the report and in the score; only `--fail-on` ignores them.
+See [Accepting known findings](docs/configuration.md).
+
+```toml
+[accept]
+"headers.csp.missing" = { reason = "front-end refactor, JIRA-123", expires = 2027-03-01 }
+```
+ For GitHub code scanning, see the
 [SARIF example](docs/faq.md#how-do-i-show-results-in-github-code-scanning).
 
 ## ⚠️ What SafeScope is not
@@ -192,6 +204,7 @@ uploads the HTML and JSON reports as an artifact. For GitHub code scanning, see 
 | [Architecture](docs/architecture.md) | How the modules fit together, lifecycle of a scan |
 | [Security model](docs/security-model.md) | SSRF and DNS rebinding protection, service limits, what is not promised |
 | [Scoring](docs/scoring.md) | How the score and grade are computed |
+| [Accepting findings](docs/configuration.md) | `safescope.toml`, expiry dates and `--baseline` for CI |
 | [FAQ](docs/faq.md) | Common errors and how-tos |
 | [Writing a check](docs/writing-checks.md) | Step-by-step guide for contributors |
 | [Deployment](docs/deploy.md) | Vercel and self-hosting |

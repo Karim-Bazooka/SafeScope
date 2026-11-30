@@ -13,6 +13,15 @@ from safescope._version import __version__
 from safescope.checks import ALL_CHECKS, get_checks
 from safescope.http import HttpClient
 from safescope.models import SCHEMA_VERSION, ScanResult, Severity
+from safescope.policy import (
+    DEFAULT_CONFIG,
+    Policy,
+    PolicyError,
+    apply_baseline,
+    apply_policy,
+    load_baseline,
+    load_policy,
+)
 from safescope.reporters import REPORTERS
 from safescope.reporters.console import render_console
 from safescope.reporters.sarif import render_sarif_many
@@ -32,6 +41,8 @@ examples:
   safescope scan staging.example.com --fail-on medium   # for CI pipelines
   safescope scan a.com b.com --targets-file sites.txt   # several sites, 4 at a time
   safescope scan example.com -f sarif -o safescope.sarif
+  safescope scan example.com --config safescope.toml    # accept known findings
+  safescope scan example.com --baseline last.json --fail-on medium   # gate only new issues
   safescope report scan.json -f html -o report.html     # re-render a saved scan
   safescope serve                                       # web UI on http://127.0.0.1:8000
 
@@ -80,6 +91,19 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="SEVERITY",
         type=Severity.parse,
         help="exit with code 1 if an issue of this severity or higher is found (info, low, medium, high, critical)",
+    )
+    scan.add_argument(
+        "--config",
+        type=Path,
+        metavar="FILE",
+        help=f"accept known findings from FILE (default: ./{DEFAULT_CONFIG} when it exists)",
+    )
+    scan.add_argument("--no-config", action="store_true", help=f"ignore ./{DEFAULT_CONFIG}")
+    scan.add_argument(
+        "--baseline",
+        type=Path,
+        metavar="FILE",
+        help="a previous 'scan -f json' report; issues already in it do not count for --fail-on",
     )
     scan.add_argument("--no-color", action="store_true", help="disable coloured console output")
     scan.add_argument("-v", "--verbose", action="store_true", help="show evidence for passed checks too")
@@ -164,6 +188,12 @@ def _run_scan(args: argparse.Namespace) -> int:
     if not 1 <= args.concurrency <= MAX_CONCURRENCY:
         print(f"safescope: error: --concurrency must be between 1 and {MAX_CONCURRENCY}", file=sys.stderr)
         return EXIT_USAGE
+    try:
+        policy = _load_policy(args)
+        baseline = load_baseline(args.baseline) if args.baseline else None
+    except PolicyError as exc:
+        print(f"safescope: error: {exc}", file=sys.stderr)
+        return EXIT_USAGE
 
     show_progress = not args.quiet and sys.stderr.isatty()
     guard = None
@@ -204,6 +234,11 @@ def _run_scan(args: argparse.Namespace) -> int:
             unreachable += 1
             print(f"safescope: could not reach {result.target}: {result.metadata['error']}", file=sys.stderr)
         else:
+            if policy is not None:
+                for warning in apply_policy(result, policy):
+                    print(f"safescope: warning: {warning}", file=sys.stderr)
+            if baseline is not None:
+                apply_baseline(result, baseline)
             results.append(result)
     if not results:
         return EXIT_UNREACHABLE
@@ -218,11 +253,23 @@ def _run_scan(args: argparse.Namespace) -> int:
     else:
         sys.stdout.write(report)
 
-    severities = [sev for sev in (r.max_severity() for r in results) if sev is not None]
+    severities = [sev for sev in (r.gating_severity() for r in results) if sev is not None]
     worst = max(severities, default=None)
     if args.fail_on is not None and worst is not None and worst >= args.fail_on:
         return EXIT_FINDINGS
     return EXIT_UNREACHABLE if unreachable else EXIT_OK
+
+
+def _load_policy(args: argparse.Namespace) -> Policy | None:
+    """--config wins; otherwise ./safescope.toml if present; --no-config turns both off."""
+    if args.no_config:
+        if args.config:
+            raise PolicyError("--config and --no-config cannot be used together")
+        return None
+    if args.config:
+        return load_policy(args.config)
+    default = Path(DEFAULT_CONFIG)
+    return load_policy(default) if default.is_file() else None
 
 
 def _run_report(args: argparse.Namespace) -> int:

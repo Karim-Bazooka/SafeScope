@@ -80,6 +80,9 @@ class Finding:
     evidence: str = ""
     references: tuple[str, ...] = ()
     confidence: Confidence = Confidence.HIGH
+    #: Why this problem was accepted (``safescope.toml`` or a baseline); empty when it was not.
+    #: An accepted problem keeps its status and still counts for the score, but not for ``--fail-on``.
+    accepted: str = ""
 
     @property
     def is_problem(self) -> bool:
@@ -122,6 +125,10 @@ class ScanResult:
         problems = self.problems
         return max((f.severity for f in problems), default=None)
 
+    def gating_severity(self) -> Severity | None:
+        """Highest severity among problems that were not accepted (what ``--fail-on`` compares)."""
+        return max((f.severity for f in self.problems if not f.accepted), default=None)
+
     def to_dict(self) -> dict[str, Any]:
         return {
             "schema_version": SCHEMA_VERSION,
@@ -162,6 +169,7 @@ class ScanResult:
                     evidence=str(f.get("evidence", "")),
                     references=tuple(str(r) for r in f.get("references", [])),
                     confidence=Confidence(f.get("confidence", "high")),
+                    accepted=str(f.get("accepted", "")),
                 )
                 for f in data.get("findings", [])
             ]

@@ -6,6 +6,27 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Accept known findings** with a `safescope.toml` file (`[accept]` table, a
+  required reason and an optional `expires` date). Accepted findings are still
+  shown and still counted in the score and grade, but are ignored by
+  `--fail-on`. Expired acceptances lapse with a warning. `./safescope.toml` is
+  used automatically when present; `--config FILE` and `--no-config` override
+  that. Invalid files are a usage error (exit code 2). (#8)
+- **`--baseline FILE`** compares a scan with a saved JSON report: issues that
+  already existed with the same or a higher severity are accepted, so
+  `--fail-on` only reacts to new or worse issues. (#8)
+- Every finding has an `accepted` field in JSON reports; SARIF reports use the
+  standard `suppressions` property, so GitHub code scanning shows accepted
+  findings as dismissed.
+- Arabic FAQ (`docs/faq.ar.md`). (#5)
+- Optional extra `safescope-scanner[toml]` for config files on Python 3.10.
+  SafeScope itself still has no runtime dependencies.
+
+### Changed
+- The Real-world scans workflow skips, with a warning, when the badssl.com test
+  site is down, instead of failing.
+
 ## [0.2.1] - 2026-11-20
 
 ### Changed
