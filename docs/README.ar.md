@@ -47,6 +47,10 @@ python examples/vulnerable_demo_server.py
 safescope scan http://127.0.0.1:8000 --skip tls
 ```
 
+## عندك مشكلة؟
+
+أغلب الأخطاء الشائعة وحلولها موجودة في [الأسئلة الشائعة](faq.ar.md).
+
 ## خريطة الكود (اقرأ بالترتيب ده)
 
 1. `src/safescope/models.py` — شكل البيانات: Finding و Severity و ScanResult.
