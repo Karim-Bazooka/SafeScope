@@ -11,8 +11,10 @@ specifically so tools like SafeScope can be tested against known-bad TLS setups.
 from __future__ import annotations
 
 import json
+from urllib.parse import urlparse
 
 import pytest
+from netprobe import tls_reachable
 
 from safescope import scan
 from safescope.web import RateLimiter, handle_scan
@@ -22,6 +24,29 @@ pytestmark = pytest.mark.network
 
 def ids(result):
     return {f.id for f in result.findings}
+
+
+# Findings that mean "could not connect at all", not "connected and found a problem".
+COULD_NOT_CONNECT = {"tls.handshake", "transport.https.unavailable"}
+
+
+def scan_test_site(target):
+    """Scan a badssl.com host, skipping (not failing) when the site itself is down.
+
+    One retry absorbs a slow response. If SafeScope still cannot connect, an
+    independent TLS probe decides: site down -> skip; site up -> return the
+    result so the assertions fail and point at a real SafeScope problem.
+    """
+    result = scan(target)
+    if not ids(result) & COULD_NOT_CONNECT:
+        return result
+    result = scan(target)
+    if not ids(result) & COULD_NOT_CONNECT:
+        return result
+    host = urlparse(target).hostname or target
+    if not tls_reachable(host):
+        pytest.skip(f"{host} is unreachable from this runner (test site down, not a SafeScope bug)")
+    return result
 
 
 @pytest.mark.parametrize(
@@ -34,7 +59,7 @@ def ids(result):
     ],
 )
 def test_bad_certificates_are_flagged(target):
-    result = scan(target)
+    result = scan_test_site(target)
     assert "tls.certificate.untrusted" in ids(result), result.to_dict()
     # an untrusted certificate must not abort the rest of the scan
     assert any(f.check_id == "headers" and f.status.value != "error" for f in result.findings)
@@ -50,7 +75,7 @@ def test_legacy_only_tls_server():
 
 
 def test_valid_certificate_and_hsts():
-    result = scan("https://hsts.badssl.com/")
+    result = scan_test_site("https://hsts.badssl.com/")
     found = ids(result)
     assert "tls.certificate.valid" in found
     assert "tls.protocol.modern" in found

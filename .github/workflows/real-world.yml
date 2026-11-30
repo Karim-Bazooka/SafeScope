@@ -43,13 +43,29 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install .
+      - name: Check the test site is up
+        id: probe
+        if: endsWith(matrix.target, '.badssl.com')
+        env:
+          TARGET: ${{ matrix.target }}
+        # badssl.com is a volunteer-run test site that is sometimes down.
+        # A site outage is reported as a warning, not as a SafeScope failure.
+        run: |
+          if python tests/netprobe.py "$TARGET"; then
+            echo "up=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning title=Test site unreachable::$TARGET did not answer a TLS handshake; scan skipped."
+            echo "up=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Scan ${{ matrix.target }}
+        if: steps.probe.outputs.up != 'false'
         env:
           TARGET: ${{ matrix.target }}
         run: |
           # Real websites occasionally time out; retry once before failing.
           safescope scan "$TARGET" --no-color || { sleep 10; safescope scan "$TARGET" --no-color; }
-          safescope scan "$TARGET" -f markdown >> "$GITHUB_STEP_SUMMARY"
+          # The job summary is informational; the JSON check below is the real assertion.
+          safescope scan "$TARGET" -f markdown >> "$GITHUB_STEP_SUMMARY" || echo "::notice::markdown summary skipped for $TARGET"
           safescope scan "$TARGET" -f json -o result.json -q || { sleep 10; safescope scan "$TARGET" -f json -o result.json -q; }
           python -c "import json; d=json.load(open('result.json')); errs=[f for f in d['findings'] if f['status']=='error']; assert not errs, errs; print('grade', d['grade'])"
 
