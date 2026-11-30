@@ -129,7 +129,7 @@ for finding in result.problems:
 |---|---|---|
 | HTTPS & HSTS | `transport` | HTTPS availability, HTTP→HTTPS redirect, HTTPS→HTTP downgrade, HSTS presence, `max-age`, `includeSubDomains` |
 | TLS & certificate | `tls` | Trusted chain and host name, expiry (warns at 30 days), negotiated protocol, TLS 1.0/1.1 still accepted, legacy-only servers |
-| Security headers | `headers` | CSP (incl. `unsafe-inline`/`unsafe-eval`/wildcards), clickjacking protection, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, deprecated `X-XSS-Protection` |
+| Security headers | `headers` | CSP (incl. `unsafe-inline`/`unsafe-eval`/wildcards), clickjacking protection, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, deprecated `X-XSS-Protection` |
 | Cookie security | `cookies` | `Secure`, `HttpOnly` (session-like cookies), `SameSite`, `SameSite=None` without `Secure` |
 | Information disclosure | `disclosure` | Version banners, CORS `*` with credentials, `/.well-known/security.txt` |
 

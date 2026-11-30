@@ -17,6 +17,8 @@ GOOD_REFERRER_POLICIES = {
     "strict-origin-when-cross-origin",
 }
 
+GOOD_COOP_POLICIES = {"same-origin", "same-origin-allow-popups"}
+
 
 def parse_csp(value: str) -> dict[str, list[str]]:
     """Parse a Content-Security-Policy into ``{directive: [sources...]}``."""
@@ -51,6 +53,7 @@ class HeadersCheck(Check):
         findings.append(self._nosniff(headers.get("X-Content-Type-Options")))
         findings.append(self._referrer(headers.get("Referrer-Policy")))
         findings.append(self._permissions(headers.get("Permissions-Policy")))
+        findings.append(self._coop(headers.get("Cross-Origin-Opener-Policy")))
         xss = headers.get("X-XSS-Protection")
         if xss and xss.strip().startswith("1"):
             findings.append(
@@ -161,6 +164,23 @@ class HeadersCheck(Check):
             recommendation="Send 'Referrer-Policy: strict-origin-when-cross-origin'.",
             evidence=value or "",
             references=[MDN + "Referrer-Policy"],
+        )
+
+    def _coop(self, value: str | None) -> Finding:
+        policy = (value or "").strip().lower()
+        if policy in GOOD_COOP_POLICIES:
+            return self.passed("coop.present", "Cross-Origin-Opener-Policy isolates windows", value or "")
+        return self.finding(
+            "coop.missing",
+            "Cross-Origin-Opener-Policy does not isolate windows",
+            Status.WARN,
+            Severity.LOW,
+            description="Without COOP, other sites can keep a reference to this window through "
+            "popups and use it for cross-site leaks.",
+            recommendation="Send 'Cross-Origin-Opener-Policy: same-origin' (or "
+            "'same-origin-allow-popups' if popups must stay reachable).",
+            evidence=value or "",
+            references=[MDN + "Cross-Origin-Opener-Policy"],
         )
 
     def _permissions(self, value: str | None) -> Finding:

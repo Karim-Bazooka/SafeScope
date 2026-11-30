@@ -70,3 +70,27 @@ def test_x_xss_protection_enabled_is_flagged_but_zero_is_fine():
 def test_header_lookup_is_case_insensitive():
     results = analyze({"x-content-type-options": "NoSniff"})
     assert results["headers.nosniff.present"].status is Status.PASS
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["same-origin", "same-origin-allow-popups", " SAME-ORIGIN "],
+)
+def test_coop_isolation_passes(value):
+    results = analyze({"Cross-Origin-Opener-Policy": value})
+    assert results["headers.coop.present"].status is Status.PASS
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [{}, {"Cross-Origin-Opener-Policy": "unsafe-none"}],
+)
+def test_coop_missing_or_unsafe_none_is_low_warn(headers):
+    finding = analyze(headers)["headers.coop.missing"]
+    assert finding.status is Status.WARN
+    assert finding.severity is Severity.LOW
+
+
+def test_coop_header_lookup_is_case_insensitive():
+    results = analyze({"cross-origin-opener-policy": "same-origin"})
+    assert results["headers.coop.present"].status is Status.PASS
